@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "verse-image-gen"
+version = "1.0.0"
+description = "Random verse image generator"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Yohanes Gultom" }]
+keywords = ["bible", "verse", "image", "pillow", "telegram"]
+dependencies = ["Pillow>=10.0"]
+
+[project.scripts]
+random-bible-verse = "verse_image_gen.cli:main_random_bible_verse"
+quote-image = "verse_image_gen.cli:main_quote_image"
+verse-image = "verse_image_gen.cli:main_verse_image"
+
+[tool.setuptools]
+packages = ["verse_image_gen"]
+
+[tool.setuptools.package-data]
+verse_image_gen = ["fonts/*.ttf"]

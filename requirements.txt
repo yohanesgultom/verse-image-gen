@@ -1,0 +1,2 @@
+# Runtime dependency: image rendering only.
+Pillow>=10.0
