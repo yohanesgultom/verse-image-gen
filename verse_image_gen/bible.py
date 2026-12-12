@@ -14,6 +14,7 @@ import re
 import ssl
 import time
 import urllib.request
+from pathlib import Path
 
 BASE_URL = "https://alkitab.mobi/tb/passage/{slug}"
 
@@ -21,155 +22,38 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 }
 
-# alkitab.mobi stores its reference anchors with an abbreviated book name, so
-# callers should keep the slug they asked for and format it themselves.
-FAVORITE_VERSES = """
-1 Korintus 13:4-7
-1 Raja-raja 18:21
-1 Raja-raja 2:3
-1 Samuel 16:7
-1 Samuel 2:2
-1 Tawarikh 16:11
-1 Yohanes 4:4
-1 Yohanes 4:10
-1 Yohanes 4:19
-2 Korintus 5:17
-2 Raja-raja 17:38-39
-2 Raja-raja 6:16
-2 Samuel 22:31
-2 Samuel 7:22
-2 Tawarikh 7:14
-2 Timotius 3:16-17
-Amos 5:24
-Amsal 3:5-6
-Amsal 11:24
-Amsal 11:25
-Amsal 16:3
-Amsal 18:10
-Amsal 4:23
-Ayub 1:21
-Ayub 19:25
-Ayub 23:10
-Bilangan 23:19
-Bilangan 6:24-26
-Daniel 12:3
-Daniel 3:17-18
-Ester 4:14
-Ester 9:22
-Ezra 7:10
-Filipi 4:6-7
-Galatia 2:20
-Galatia 5:16
-Habakuk 2:4
-Habakuk 3:17-18
-Hagai 2:9
-Hakim-hakim 5:31
-Hakim-hakim 6:12
-Hosea 14:4
-Hosea 6:6
-Ibrani 1:3
-Ibrani 4:12
-Ibrani 4:15-16
-Ibrani 9:12
-Ibrani 9:13-14
-Ibrani 9:28
-Ibrani 10:14
-Imamat 19:18
-Imamat 20:26
-Kejadian 1:1
-Kejadian 12:2-3
-Kejadian 22:14
-Kejadian 50:20
-Keluaran 14:14
-Keluaran 15:2
-Keluaran 20:12
-Kidung Agung 2:4
-Kisah Para Rasul 1:8
-Lukas 6:38
-Lukas 10:42
-Lukas 11:11-13
-Lukas 12:6-7
-Lukas 12:15
-Maleakhi 3:10-12
-Markus 12:30-31
-Markus 11:23-24
-Matius 11:28-30
-Matius 22:37-39
-Matius 28:19-20
-Matius 5:14-16
-Matius 6:33
-Matius 7:7
-Mazmur 1:1-3
-Mazmur 103:1-2
-Mazmur 119:105
-Mazmur 121:1-2
-Mazmur 23:1-2
-Mazmur 25:12-13
-Mazmur 27:1
-Mazmur 34:8
-Mazmur 37:4
-Mazmur 46:1
-Mazmur 51:10
-Mazmur 91:1-2
-Mazmur 91:4
-Mazmur 91:5-6
-Mazmur 91:7-9
-Mazmur 91:14-16
-Mikha 6:8
-Mikha 7:18-19
-Nahum 1:7
-Nehemia 1:11
-Nehemia 8:10
-Obaja 1:17
-Pengkhotbah 3:1
-Pengkhotbah 9:10
-Pengkhotbah 9:11
-Ratapan 3:22-23
-Roma 12:1-2
-Roma 5:17
-Roma 6:11
-Roma 6:14
-Roma 8:13
-Roma 8:29-30
-Rut 1:16-17
-Rut 2:12
-Rut 4:14-15
-Titus 2:11-12
-Ulangan 31:6
-Ulangan 6:5
-Ulangan 8:17-18
-Wahyu 1:8
-Wahyu 3:19
-Wahyu 5:5
-Wahyu 5:10
-Wahyu 5:12
-Wahyu 22:12
-Yehezkiel 34:11
-Yehezkiel 36:26
-Yeremia 17:7-8
-Yeremia 29:11
-Yeremia 32:27
-Yeremia 33:3
-Yesaya 26:3
-Yesaya 40:31
-Yesaya 41:10
-Yesaya 53:5
-Yesaya 55:8-9
-Yesaya 9:6
-Yoel 2:28
-Yohanes 10:10
-Yohanes 10:27-28
-Yohanes 14:6
-Yohanes 3:16
-Yosua 1:8
-Yosua 24:15
-Yudas 1:20-21
-Yudas 1:24
-Yunus 2:2
-Zakharia 4:6
-Zakharia 9:9
-Zefanya 3:17
-"""
+# Favourite references live in the bundled plain-text file below (one
+# per line) so they can be edited without touching code. Blank lines and
+# `#` comments in that file are ignored by the loader.
+FAVORITE_VERSES_PATH = Path(__file__).resolve().parent / "favorite_verses.txt"
+
+
+def _load_favorite_verses(path: Path = FAVORITE_VERSES_PATH) -> tuple[str, ...]:
+    """Load favourite references from ``path``, in file order, de-duplicated."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        raise RuntimeError(f"favorite verses file not found: {path}") from None
+    verses: list[str] = []
+    seen: set[str] = set()
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        line = " ".join(stripped.split())  # collapse internal whitespace
+        if line not in seen:
+            seen.add(line)
+            verses.append(line)
+    if not verses:
+        raise RuntimeError(f"no favorite verses found in {path}")
+    return tuple(verses)
+
+
+_FAVORITE_VERSES = _load_favorite_verses()
+# Kept as a newline-joined string for backwards compatibility with callers
+# that expect the old triple-quoted constant.
+FAVORITE_VERSES = "\n".join(_FAVORITE_VERSES)
+
 
 _LEADING_CROSSREF = re.compile(r"^\(\d+\s*[-\u2013]\s*\d+\)\s*")
 
@@ -258,8 +142,7 @@ def parse(html: str) -> tuple[str, str]:
 
 def random_slug() -> str:
     """A random favourite reference in URL-slug form."""
-    line = random.choice([ln for ln in FAVORITE_VERSES.strip().splitlines() if ln.strip()])
-    return line.replace(" ", "+").lower()
+    return random.choice(_FAVORITE_VERSES).replace(" ", "+").lower()
 
 
 def fetch_verse(

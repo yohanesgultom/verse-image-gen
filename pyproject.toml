@@ -22,4 +22,4 @@ verse-image = "verse_image_gen.cli:main_verse_image"
 packages = ["verse_image_gen"]
 
 [tool.setuptools.package-data]
-verse_image_gen = ["fonts/*.ttf"]
+verse_image_gen = ["fonts/*.ttf", "favorite_verses.txt"]

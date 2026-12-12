@@ -189,6 +189,9 @@ Lower-level pieces are available too:
 1. **Fetch** — `bible.build_url()` builds `https://alkitab.mobi/tb/passage/<slug>`;
    `bible.parse()` extracts verse paragraphs (`<p><span class="style1">…`) and
    strips the per-verse anchor labels. Requests retry with exponential backoff.
+   With no reference given, a random entry from
+   [`verse_image_gen/favorite_verses.txt`](verse_image_gen/favorite_verses.txt)
+   (one per line; `#` comments and blank lines ignored) is used.
 2. **Render** — `render.render_quote()` lays out the reference (Playfair
    Display, bold) and body (Lora) on a transparent canvas, shrinks type until
    the block fits 62 % of the canvas height, centres it optically, downsamples
@@ -202,6 +205,7 @@ Lower-level pieces are available too:
 verse-image-gen/
 ├── verse_image_gen/
 │   ├── bible.py          # alkitab.mobi fetch + parse
+│   ├── favorite_verses.txt # random-pick references, one per line (edit freely)
 │   ├── render.py         # paper-texture quote renderer (Pillow)
 │   ├── telegram.py       # Bot API text + photo delivery
 │   ├── cli.py            # the three argparse front ends
@@ -210,6 +214,7 @@ verse-image-gen/
 │   ├── random_bible_verse.py
 │   ├── quote_image.py
 │   └── verse_image.py
+├── tests/                # unittest suite (stdlib only, no network)
 ├── docs/example.jpg
 ├── requirements.txt
 ├── pyproject.toml
@@ -228,6 +233,23 @@ verse-image-gen/
 - **Output size** — the renderer targets a 50 KB JPEG so Telegram photo uploads
   stay fast. Raise `VERSE_MAX_JPEG_BYTES` (and `--quality`) for print-quality
   output.
+
+## Tests
+
+Basic unit tests live in [`tests/`](tests/) and use only the standard
+library (`unittest`) — no network, Telegram, or `curl` calls are made;
+HTTP, uploads, and sleeps are mocked. Install the runtime dependency
+first, then run:
+
+```bash
+pip install -r requirements.txt
+python3 -m unittest discover -s tests -v
+```
+
+Coverage: passage parsing/fetch retries (`test_bible.py`), rendering
+(`test_render.py`), token lookup and Telegram delivery (`test_telegram.py`),
+all three CLI front ends behind `scripts/` (`test_cli.py`), and the
+`scripts/*.py` wrappers themselves (`test_scripts.py`).
 
 ## License
 
